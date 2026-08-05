@@ -1,0 +1,8 @@
+# src/config/demo.yaml
+# this is a demo policy file
+pii_action: redact
+max_retry_attempts: 2
+fallback_message: "Sorry, I couldn't generate a valid response right now."
+providers:
+  allowed: ["openai"]
+  default: "openai"
