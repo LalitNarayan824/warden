@@ -3,6 +3,7 @@ import { loggerOptions } from './config/logger.js';
 import { healthRoute } from './routes/health.js';
 import { loadPolicy } from "./config/policy.js";
 import { authHook } from "./plugins/auth.js";
+import { getAdapter } from "./adapters/index.js";
 
 
 export function buildApp() {
@@ -14,6 +15,16 @@ export function buildApp() {
 app.get("/whoami", { preHandler: authHook }, async (req) => {
   const policy = loadPolicy(req.tenant!.policyFile);
   return { tenant: req.tenant, policy };
+});
+
+
+app.get("/test-adapter", async () => {
+  const adapter = getAdapter("openai");
+  const result = await adapter.complete({
+    model: "gpt-4o-mini",
+    messages: [{ role: "user", content: "Say the word 'pong' and nothing else." }],
+  });
+  return result;
 });
 
 
