@@ -13,14 +13,15 @@ This is structured in two parts: a **two-week MVP plan** (what to actually build
 ### MVP Phase 0 — Scaffolding (Days 1–2)
 **Goal:** A running Fastify server with the skeleton and dev environment in place.
 
-- [ ] Init TypeScript + Fastify project
-- [ ] Folder structure (routes, plugins, modules, config)
-- [ ] Zod-based env var validation
-- [ ] Docker Compose (Postgres + app; Redis can wait — not needed until rate limiting, which is post-MVP)
-- [ ] `GET /health` route
-- [ ] Pino structured logging configured
+- [+] Init TypeScript + Fastify project
+- [+] Folder structure (routes, plugins, modules, config)
+- [+] Zod-based env var validation
+- [+] Docker Compose (Postgres + app; Redis can wait — not needed until rate limiting, which is post-MVP)
+- [+] `GET /health` route
+- [+] Pino structured logging configured
 
 **Done when:** `docker-compose up` boots the app and `GET /health` returns 200.
+DONE
 
 ### MVP Phase 1 — Pass-Through Proxy (Days 1–2, same window)
 **Goal:** Prove the core plumbing before any guardrail logic.
