@@ -10,7 +10,7 @@ async function main() {
     model: "llama-3.1-8b-instant",       // a real Groq model, not an OpenAI one
     // @ts-expect-error - provider is a gateway-specific extension, not in the OpenAI SDK's types
     provider: "groq",
-    messages: [{ role: "user", content: "say hi" }],
+    messages: [{ role: "user", content: "email: lalit@gmail.com" }],
   });
   console.log(JSON.stringify(res, null, 2));
 }

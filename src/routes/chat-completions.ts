@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authHook } from "../plugins/auth.js";
 import { loadPolicy } from "../config/policy.js";
 import { getAdapter } from "../adapters/index.js";
+import { processPiiGuardrail } from "../guardrails/input/Pii/index.js";
 
 const RequestSchema = z.object({
   model: z.string(),
@@ -20,6 +21,8 @@ const RequestSchema = z.object({
 export default async function chatCompletionsRoute(app: FastifyInstance) {
   app.post("/v1/chat/completions", { preHandler: authHook }, async (req, reply) => {
     const parseResult = RequestSchema.safeParse(req.body);
+
+    // check for req to pass the schema
     if (!parseResult.success) {
       return reply.code(400).send({
         error: {
@@ -29,9 +32,28 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
         },
       });
     }
+    // get the body from the parsed result
     const body = parseResult.data;
+    // loading the policy
     const policy = loadPolicy(req.tenant!.policyFile);
 
+    // processing the pii guardrail
+    const piiResult = processPiiGuardrail(body.messages, policy.pii_action);
+
+    if (piiResult.status === "block") {
+      return reply.code(400).send({
+        error: {
+          message: "PII detected in request",
+          type: "pii_detected",
+        },
+      });
+    }
+
+    body.messages = piiResult.messages;
+
+    
+
+    // check for the provider , if its allowed or not
     const provider = body.provider ?? policy.providers.default;
     if (!policy.providers.allowed.includes(provider)) {
       return reply.code(400).send({
@@ -42,19 +64,36 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
       });
     }
 
-    const adapter = getAdapter(provider);
-    const result = await adapter.complete({
-      model: body.model,
-      messages: body.messages,
-      temperature: body.temperature,
-    });
+
+
+
+    // calling the adapter
+    let result;
+    try {
+      const adapter = getAdapter(provider);
+      result = await adapter.complete({
+        model: body.model,
+        messages: body.messages,
+        temperature: body.temperature,
+      });
+    } catch (err: any) {
+      req.log.error(err, "Failed to complete request with adapter");
+      return reply.code(500).send({
+        error: {
+          message: err.message || "Adapter completion failed",
+          type: "adapter_error",
+        },
+      });
+    }
 
     return reply.send({
       id: result.id,
       model: result.model,
       choices: [{ message: { role: "assistant", content: result.content } }],
       guardrails_meta: {
-        input_checks: {},   // stub — filled in Phase 2/3
+        input_checks: {
+          ...piiResult.meta,
+        },
         output_checks: {},  // stub — filled in Phase 4 (post-MVP schema work)
         retries: 0,
         decision: "allowed",
