@@ -18,6 +18,7 @@ const envSchema = z.object({
   // Becomes required once MVP Phase 1 (pass-through proxy) lands.
   OPENAI_API_KEY: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
+  GROQ_API_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
