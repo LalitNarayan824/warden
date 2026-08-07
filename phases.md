@@ -26,25 +26,27 @@ DONE
 ### MVP Phase 1 — Pass-Through Proxy (Days 1–2, same window)
 **Goal:** Prove the core plumbing before any guardrail logic.
 
-- [ ] `POST /v1/chat/completions` route, OpenAI-compatible request shape
-- [ ] `BaseAdapter` interface + `OpenAIAdapter` implementation (real API call)
-- [ ] API key auth (`preHandler` hook) — static key-to-tenant mapping is fine for now
-- [ ] Basic policy file loaded once on boot (no hot-reload) — just enough to hold `pii_action`, `max_retry_attempts`, `fallback_message`, `providers.allowed`/`providers.default`
-- [ ] Request-level `provider` field, validated against the tenant's `providers.allowed` list
+- [+] `POST /v1/chat/completions` route, OpenAI-compatible request shape
+- [+] `BaseAdapter` interface + `OpenAIAdapter` implementation (real API call)
+- [+] API key auth (`preHandler` hook) — static key-to-tenant mapping is fine for now
+- [+] Basic policy file loaded once on boot (no hot-reload) — just enough to hold `pii_action`, `max_retry_attempts`, `fallback_message`, `providers.allowed`/`providers.default`
+- [+] Request-level `provider` field, validated against the tenant's `providers.allowed` list
 
 **Done when:** An existing OpenAI client SDK pointed at your gateway URL gets a real completion back, with auth enforced and provider selection working.
 
 ### MVP Phase 2 — PII Detection (Days 3–6) — Flagship Feature
 **Goal:** This is one of the two features the whole project's credibility rests on. Spend real time here.
 
-- [ ] Email regex detector
-- [ ] Phone number regex detector
-- [ ] Credit card detector with Luhn-algorithm validation (not just digit-count matching — this is what separates a real implementation from a naive one)
-- [ ] Policy-driven action: `redact` / `block` / `allow`
-- [ ] Redaction formatting (e.g. `4111-****-****-1111`, not just blanket removal)
-- [ ] Wired into a `preHandler` hook, short-circuits on `block`
-- [ ] Structured 400 response with machine-readable `reason` on block
-- [ ] **Test suite**: a curated set of PII samples (varied formats, edge cases, near-misses that shouldn't trigger false positives) — this test suite is as important as the detector itself for demo credibility
+- [+] Email regex detector
+- [+] Phone number regex detector
+- [X] Credit card detector with Luhn-algorithm validation (not just digit-count matching — this is what separates a real implementation from a naive one)
+- [+] Policy-driven action: `redact` / `block` / `allow`
+- [+] Redaction formatting (e.g. `4111-****-****-1111`, not just blanket removal)
+- [X] Wired into a `preHandler` hook, short-circuits on `block`
+- [+] Structured 400 response with machine-readable `reason` on block
+- [X] **Test suite**: a curated set of PII samples (varied formats, edge cases, near-misses that shouldn't trigger false positives) — this test suite is as important as the detector itself for demo credibility
+
+we achieved the pii redaction using a package ->@coffeeandfun/remove-pii
 
 **Done when:** The test suite passes reliably, including edge cases, and a manual demo request with a pasted card number is correctly redacted or blocked.
 
