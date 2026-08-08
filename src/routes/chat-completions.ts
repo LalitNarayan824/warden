@@ -6,6 +6,9 @@ import { loadPolicy } from "../config/policy.js";
 import { getAdapter } from "../adapters/index.js";
 import { processPiiGuardrail } from "../guardrails/input/Pii/index.js";
 import { processInjectionGuardrail } from "../guardrails/input/Injection/index.js";
+import { runWithRetry } from "../guardrails/output/retry.js";
+import { ChatMessage } from "../adapters/base-adapter.js";
+
 
 const RequestSchema = z.object({
   model: z.string(),
@@ -91,39 +94,48 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
 
 
 
-    // calling the adapter
-    let result;
+    // calling the adapter (with output-schema retry when requested)
+    const schema = body.guardrails?.output_schema;
+    const maxRetries = policy.max_retry_attempts;
+
+    let outcome: Awaited<ReturnType<typeof runWithRetry>>;
     try {
       const adapter = getAdapter(provider);
-      result = await adapter.complete({
-        model: body.model,
-        messages: body.messages,
-        temperature: body.temperature,
-      });
+      const call = (msgs: ChatMessage[]) =>
+        adapter.complete({ model: body.model, messages: msgs, temperature: body.temperature });
+
+      outcome = schema
+        ? await runWithRetry(call, body.messages, schema, maxRetries, policy.fallback_message)
+        : { status: "valid", content: (await call(body.messages)).content, attempts: 1, errors: [] };
     } catch (err: any) {
       req.log.error(err, "Failed to complete request with adapter");
       return reply.code(500).send({
-        error: {
-          message: err.message || "Adapter completion failed",
-          type: "adapter_error",
-        },
+        error: { message: err.message || "Adapter completion failed", type: "adapter_error" },
       });
     }
 
     return reply.send({
-      id: result.id,
-      model: result.model,
-      choices: [{ message: { role: "assistant", content: result.content } }],
+      id: `warden-${Date.now()}`,
+      model: body.model,
+      choices: [{ message: { role: "assistant", content: outcome.content } }],
       guardrails_meta: {
         input_checks: {
           ...piiResult.meta,
-          ...injectionResult.meta,
+          ...(injectionResult?.meta ?? {}),
         },
-
-        output_checks: {},  // stub — filled in Phase 4 (post-MVP schema work)
-        retries: 0,
-        decision: "allowed",
+        output_checks: schema
+          ? { schema: outcome.status === "valid" ? "valid" : "fallback_used" }
+          : {},
+        retries: Math.max(0, outcome.attempts - 1),
+        decision: outcome.status === "fallback" ? "fallback" : "allowed",
       },
     });
+
   });
 }
+
+// When the request has guardrails.output_schema, the adapter call goes through runWithRetry instead of a bare call
+// No schema → plain single call, wrapped in the same outcome shape
+// output_checks now reports schema: "valid" or schema: "fallback_used" (the Phase 4 stub in guardrails_meta is finally filled)
+// retries = attempts - 1, decision reflects fallback vs allowed
+// injectionResult?.meta ?? {} — safe if the injection block didn't define it
