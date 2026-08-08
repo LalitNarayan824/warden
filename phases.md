@@ -53,12 +53,11 @@ we achieved the pii redaction using a package ->@coffeeandfun/remove-pii
 ### MVP Phase 3 — Prompt Injection Detection (Days 7–10) — Flagship Feature
 **Goal:** The second flagship feature. Equal priority to PII detection.
 
-- [ ] Curated pattern list: instruction-override phrasing ("ignore previous instructions"), fake system-delimiter injection, role-override attempts ("you are now in developer mode"), and a few obfuscated/nested variants
-- [ ] Detector module wired into the same input-guardrail `preHandler` pipeline, after PII
-- [ ] Policy-driven enable/disable (in case a tenant wants this off — unlikely, but keeps it consistent with the PII pattern)
-- [ ] **Test suite**: known-bad prompts (should block) alongside legitimate prompts that superficially resemble attacks but aren't (should pass) — the false-positive side of this test suite matters as much as catching real attacks
+- [+] Curated pattern list: instruction-override phrasing ("ignore previous instructions"), fake system-delimiter injection, role-override attempts ("you are now in developer mode"), and a few obfuscated/nested variants — covered by @andersmyrmel/vard (Tier 1) across 5 threat types
+- [+] Detector module wired into the same input-guardrail `preHandler` pipeline, after PII
+- [+] Policy-driven enable/disable (in case a tenant wants this off — unlikely, but keeps it consistent with the PII pattern)
+- [+] **Test suite**: known-bad prompts (should block) alongside legitimate prompts that superficially resemble attacks but aren't (should pass) — the false-positive side of this test suite matters as much as catching real attacks
 
-**Done when:** The test suite reliably distinguishes real injection attempts from legitimate-but-similar-sounding prompts.
 
 ### MVP Phase 4 — Output Schema Validation + Retry/Fallback (Days 11–12)
 **Goal:** The feature that makes the gateway feel "smart," not just a strict gate.

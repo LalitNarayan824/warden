@@ -5,6 +5,8 @@ import { loadPolicy } from "./config/policy.js";
 import { authHook } from "./plugins/auth.js";
 import { getAdapter } from "./adapters/index.js";
 import chatCompletionsRoute from "./routes/chat-completions.js";
+import { warmupTier2 } from "./guardrails/input/Injection/tier2.js";
+
 
 
 
@@ -30,6 +32,9 @@ export function buildApp() {
     });
     return result;
     });
+
+    warmupTier2().catch((err) => app.log.warn({ err }, "Tier 2 warmup failed, will lazy-load on first use"));
+
 
 
   // Later phases hang more registrations off this same instance:
