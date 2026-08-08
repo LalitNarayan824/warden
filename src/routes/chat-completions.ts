@@ -17,7 +17,14 @@ const RequestSchema = z.object({
     })
   ),
   temperature: z.number().optional(),
+  guardrails: z
+    .object({
+      output_schema: z.record(z.string(), z.unknown()).optional(),
+
+    })
+    .optional(),
 });
+
 
 export default async function chatCompletionsRoute(app: FastifyInstance) {
   app.post("/v1/chat/completions", { preHandler: authHook }, async (req, reply) => {
