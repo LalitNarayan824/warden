@@ -5,6 +5,7 @@ import { authHook } from "../plugins/auth.js";
 import { loadPolicy } from "../config/policy.js";
 import { getAdapter } from "../adapters/index.js";
 import { processPiiGuardrail } from "../guardrails/input/Pii/index.js";
+import { processInjectionGuardrail } from "../guardrails/input/Injection/index.js";
 
 const RequestSchema = z.object({
   model: z.string(),
@@ -51,7 +52,23 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
 
     body.messages = piiResult.messages;
 
-    
+    const injectionResult = await processInjectionGuardrail(
+      body.messages,
+      policy.injection_detection
+    );
+
+    if (injectionResult.status === "block") {
+      return reply.code(400).send({
+        error: {
+          message: "Prompt injection detected in request",
+          type: "injection_detected",
+        },
+      });
+    }
+
+    body.messages = injectionResult.messages;
+
+
 
     // check for the provider , if its allowed or not
     const provider = body.provider ?? policy.providers.default;
@@ -93,7 +110,9 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
       guardrails_meta: {
         input_checks: {
           ...piiResult.meta,
+          ...injectionResult.meta,
         },
+
         output_checks: {},  // stub — filled in Phase 4 (post-MVP schema work)
         retries: 0,
         decision: "allowed",

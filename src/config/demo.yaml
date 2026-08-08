@@ -1,6 +1,9 @@
 # src/config/demo.yaml
 # this is a demo policy file
 pii_action: redact
+injection_detection:
+  enabled: true
+  tier2: true
 max_retry_attempts: 2
 fallback_message: "Sorry, I couldn't generate a valid response right now."
 providers:

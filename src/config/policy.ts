@@ -11,6 +11,12 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 // policy schema
 const PolicySchema = z.object({
     pii_action: z.enum(["redact", "block", "allow"]),
+    injection_detection: z
+        .object({
+            enabled: z.boolean().default(true),
+            tier2: z.boolean().default(true),
+        })
+        .default({ enabled: true, tier2: true }),
     max_retry_attempts: z.number().int().min(0).default(2),
     fallback_message: z.string(),
     providers: z.object({
