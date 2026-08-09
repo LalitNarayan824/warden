@@ -13,3 +13,10 @@ export const auditLogs = pgTable("audit_logs", {
   latencyMs: integer("latency_ms").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+
+export const policies = pgTable("policies", {
+  tenantId: text("tenant_id").primaryKey(),
+  policy: jsonb("policy").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

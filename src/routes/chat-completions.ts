@@ -2,7 +2,7 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { authHook } from "../plugins/auth.js";
-import { loadPolicy } from "../config/policy.js";
+
 import { getAdapter } from "../adapters/index.js";
 import { processPiiGuardrail } from "../guardrails/input/Pii/index.js";
 import { processInjectionGuardrail } from "../guardrails/input/Injection/index.js";
@@ -76,7 +76,8 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     const body = parseResult.data;
 
     // loading the policy
-    const policy = loadPolicy(req.tenant!.policyFile);
+    const policy = await req.server.policyStore.get(req.tenant!.tenantId);
+
 
     // processing the pii guardrail
     const piiResult = processPiiGuardrail(body.messages, policy.pii_action);

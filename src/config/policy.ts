@@ -9,7 +9,7 @@ import * as YAML from "js-yaml";
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
 // policy schema
-const PolicySchema = z.object({
+export const PolicySchema = z.object({
     pii_action: z.enum(["redact", "block", "allow"]),
     injection_detection: z
         .object({
