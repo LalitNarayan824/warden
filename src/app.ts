@@ -1,40 +1,48 @@
 import Fastify from 'fastify';
 import { loggerOptions } from './config/logger.js';
 import { healthRoute } from './routes/health.js';
-import { loadPolicy } from "./config/policy.js";
+
 import { authHook } from "./plugins/auth.js";
 import { getAdapter } from "./adapters/index.js";
 import chatCompletionsRoute from "./routes/chat-completions.js";
 import { warmupTier2 } from "./guardrails/input/Injection/tier2.js";
+import { seedPolicies } from "./config/seed.js";
+import { PolicyStore } from "./config/policy-store.js";
 
 
 
 
 
 export function buildApp() {
-    const app = Fastify({ logger: loggerOptions });
-    
-    app.register(healthRoute); //               /health
-    app.register(chatCompletionsRoute); //     /v1/chat/completions
+  const app = Fastify({ logger: loggerOptions });
+
+  app.register(healthRoute); //               /health
+  app.register(chatCompletionsRoute); //     /v1/chat/completions
 
 
-    app.get("/whoami", { preHandler: authHook }, async (req) => {
-    const policy = loadPolicy(req.tenant!.policyFile);
+  app.get("/whoami", { preHandler: authHook }, async (req) => {
+    const policy = await req.server.policyStore.get(req.tenant!.tenantId);
     return { tenant: req.tenant, policy };
-    });
+  });
 
 
-    app.get("/test-adapter", async () => {
+
+  app.get("/test-adapter", async () => {
     const adapter = getAdapter("openai");
     const result = await adapter.complete({
-        model: "gpt-4o-mini",
-        messages: [{ role: "user", content: "Say the word 'pong' and nothing else." }],
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: "Say the word 'pong' and nothing else." }],
     });
     return result;
-    });
+  });
 
-    warmupTier2().catch((err) => app.log.warn({ err }, "Tier 2 warmup failed, will lazy-load on first use"));
+  warmupTier2().catch((err) => app.log.warn({ err }, "Tier 2 warmup failed, will lazy-load on first use"));
+  const store = new PolicyStore();
+  app.decorate("policyStore", store);
 
+  seedPolicies(store).catch((err) =>
+    app.log.warn({ err }, "Policy seeding failed — store may be empty")
+  );
 
 
   // Later phases hang more registrations off this same instance:

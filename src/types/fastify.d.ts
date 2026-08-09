@@ -1,7 +1,10 @@
-// src/types/fastify.d.ts
 import "fastify";
+import type { PolicyStore } from "../config/policy-store.js";
 
 declare module "fastify" {
+  interface FastifyInstance {
+    policyStore: PolicyStore;
+  }
   interface FastifyRequest {
     tenant?: { tenantId: string; policyFile: string };
   }
