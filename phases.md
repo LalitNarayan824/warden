@@ -62,12 +62,12 @@ we achieved the pii redaction using a package ->@coffeeandfun/remove-pii
 ### MVP Phase 4 — Output Schema Validation + Retry/Fallback (Days 11–12)
 **Goal:** The feature that makes the gateway feel "smart," not just a strict gate.
 
-- [ ] Request accepts an inline JSON schema under `guardrails.output_schema`
-- [ ] Validate LLM response against it (Zod or `ajv`)
-- [ ] On failure: retry orchestrator builds a corrective re-prompt explaining the violation, re-calls the LLM, re-validates
-- [ ] Enforce `max_retry_attempts` from policy (default 2)
-- [ ] On exhausted retries: return the tenant's `fallback_message`
-- [ ] Log every retry attempt individually
+- [+] Request accepts an inline JSON schema under `guardrails.output_schema`
+- [+] Validate LLM response against it (Zod or `ajv`)
+- [+] On failure: retry orchestrator builds a corrective re-prompt explaining the violation, re-calls the LLM, re-validates
+- [+] Enforce `max_retry_attempts` from policy (default 2)
+- [+] On exhausted retries: return the tenant's `fallback_message`
+- [+] Log every retry attempt individually
 
 **Done when:** A deliberately malformed test case (e.g., prompting the model to skip proper JSON formatting) is caught, corrected within the retry limit, and falls back gracefully if it can't be fixed.
 
