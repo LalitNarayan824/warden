@@ -8,6 +8,33 @@ import { processPiiGuardrail } from "../guardrails/input/Pii/index.js";
 import { processInjectionGuardrail } from "../guardrails/input/Injection/index.js";
 import { runWithRetry } from "../guardrails/output/retry.js";
 import { ChatMessage } from "../adapters/base-adapter.js";
+import { logAuditEntry } from "../audit/audit.js";
+
+
+function audit(
+  req: any,
+  body: any,
+  provider: string,
+  decision: string,
+  reason: string | undefined,
+  startTime: number,
+  inputChecks: unknown = {},
+  outputChecks: unknown = {},
+  retries = 0
+) {
+  return logAuditEntry({
+    tenantId: req.tenant!.tenantId,
+    model: body?.model ?? "unknown",
+    provider: provider ?? "unknown",
+    inputChecks,
+    outputChecks,
+    retries,
+    decision,
+    reason,
+    latencyMs: Math.round(performance.now() - startTime),
+  });
+}
+
 
 
 const RequestSchema = z.object({
@@ -32,9 +59,11 @@ const RequestSchema = z.object({
 export default async function chatCompletionsRoute(app: FastifyInstance) {
   app.post("/v1/chat/completions", { preHandler: authHook }, async (req, reply) => {
     const parseResult = RequestSchema.safeParse(req.body);
+    const startTime = performance.now();
 
     // check for req to pass the schema
     if (!parseResult.success) {
+      await audit(req, req.body, "unknown", "validation_error", "invalid_request_body", startTime);
       return reply.code(400).send({
         error: {
           message: "Invalid request body",
@@ -45,6 +74,7 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     }
     // get the body from the parsed result
     const body = parseResult.data;
+
     // loading the policy
     const policy = loadPolicy(req.tenant!.policyFile);
 
@@ -52,6 +82,7 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     const piiResult = processPiiGuardrail(body.messages, policy.pii_action);
 
     if (piiResult.status === "block") {
+      await audit(req, body, policy.providers.default, "blocked", "pii", startTime, piiResult.meta);
       return reply.code(400).send({
         error: {
           message: "PII detected in request",
@@ -68,6 +99,10 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     );
 
     if (injectionResult.status === "block") {
+      await audit(req, body, policy.providers.default, "blocked", "injection", startTime, {
+        ...piiResult.meta,
+        ...injectionResult.meta,
+      });
       return reply.code(400).send({
         error: {
           message: "Prompt injection detected in request",
@@ -83,6 +118,7 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     // check for the provider , if its allowed or not
     const provider = body.provider ?? policy.providers.default;
     if (!policy.providers.allowed.includes(provider)) {
+      await audit(req, body, provider, "blocked", "provider_not_allowed", startTime);
       return reply.code(400).send({
         error: {
           message: `Provider '${provider}' not permitted for this tenant`,
@@ -109,10 +145,18 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
         : { status: "valid", content: (await call(body.messages)).content, attempts: 1, errors: [] };
     } catch (err: any) {
       req.log.error(err, "Failed to complete request with adapter");
+      await audit(req, body, provider, "error", "adapter_error", startTime);
       return reply.code(500).send({
         error: { message: err.message || "Adapter completion failed", type: "adapter_error" },
       });
     }
+
+    await audit(req, body, provider, outcome.status === "fallback" ? "fallback" : "allowed",
+      outcome.status === "fallback" ? "schema_fallback" : undefined, startTime,
+      { ...piiResult.meta, ...(injectionResult?.meta ?? {}) },
+      schema ? { schema: outcome.status === "valid" ? "valid" : "fallback_used" } : {},
+      Math.max(0, outcome.attempts - 1));
+
 
     return reply.send({
       id: `warden-${Date.now()}`,
