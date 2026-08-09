@@ -13,6 +13,9 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
   DATABASE_URL: z.string().url().describe('Postgres connection string'),
+  UPSTASH_REDIS_REST_URL: z.string().optional(),
+UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+
 
   // Optional at Phase 0 — nothing calls an LLM yet.
   // Becomes required once MVP Phase 1 (pass-through proxy) lands.
