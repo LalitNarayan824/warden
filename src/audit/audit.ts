@@ -10,6 +10,7 @@ export interface AuditEntry {
   outputChecks: unknown;
   retries: number;
   decision: string;
+  reason?: string;
   latencyMs: number;
 }
 

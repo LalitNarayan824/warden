@@ -1,4 +1,3 @@
-// src/db/schema.ts
 import { pgTable, serial, text, jsonb, integer, timestamp } from "drizzle-orm/pg-core";
 
 export const auditLogs = pgTable("audit_logs", {
@@ -10,6 +9,7 @@ export const auditLogs = pgTable("audit_logs", {
   outputChecks: jsonb("output_checks").notNull(),
   retries: integer("retries").notNull().default(0),
   decision: text("decision").notNull(),
+  reason: text("reason"),
   latencyMs: integer("latency_ms").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
