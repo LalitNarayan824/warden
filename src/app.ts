@@ -11,6 +11,7 @@ import { seedPolicies } from "./config/seed.js";
 import { PolicyStore } from "./config/policy-store.js";
 import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.js";
+import adminRoutes from "./routes/admin.js";
 
 
 
@@ -25,6 +26,7 @@ export function buildApp() {
   app.register(healthRoute); //               /health
   app.register(chatCompletionsRoute); //     /v1/chat/completions
   app.register(authRoutes);//               /auth/register
+  app.register(adminRoutes); //             /admin/*
 
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {
