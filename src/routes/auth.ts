@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { users } from "../db/schema.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { generateApiKey, generateTenantId } from "../auth/api-key.js";
+import { admins } from "../db/schema.js";
 
 const RegisterSchema = z.object({
     email: z.string().email(),
@@ -71,28 +72,42 @@ export default async function authRoutes(app: FastifyInstance) {
 
         const { email, password } = parsed.data;
 
-        const rows = await db
+        const userRows = await db
             .select()
             .from(users)
             .where(eq(users.email, email))
             .limit(1);
-        const user = rows[0];
+        const user = userRows[0];
 
-        // Same response whether the email doesn't exist OR the password is wrong —
-        // don't leak which one failed (user enumeration).
-        if (!user || !(await verifyPassword(password, user.passwordHash))) {
-            return reply.code(401).send({
-                error: { message: "Invalid email or password", type: "auth_error" },
+        if (user) {
+            if (!(await verifyPassword(password, user.passwordHash))) {
+                return reply.code(401).send({
+                    error: { message: "Invalid email or password", type: "auth_error" },
+                });
+            }
+            const token = app.jwt.sign({
+                sub: user.email,
+                tenantId: user.tenantId,
+                role: "tenant",
             });
+            return reply.send({ token, tenant: { tenantId: user.tenantId, email: user.email } });
         }
 
-        const token = app.jwt.sign({
-            sub: user.email,
-            tenantId: user.tenantId,
-            role: "tenant",
-        });
+        const adminRows = await db
+            .select()
+            .from(admins)
+            .where(eq(admins.email, email))
+            .limit(1);
+        const admin = adminRows[0];
 
-        return reply.send({ token, tenant: { tenantId: user.tenantId, email: user.email } });
+        if (admin && (await verifyPassword(password, admin.passwordHash))) {
+            const token = app.jwt.sign({ sub: admin.email, role: "admin" });
+            return reply.send({ token, admin: { email: admin.email } });
+        }
+
+        return reply.code(401).send({
+            error: { message: "Invalid email or password", type: "auth_error" },
+        });
     });
 
     app.get(
