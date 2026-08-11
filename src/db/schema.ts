@@ -20,3 +20,19 @@ export const policies = pgTable("policies", {
   policy: jsonb("policy").notNull(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  tenantId: text("tenant_id").notNull(),
+  apiKey: text("api_key").notNull().unique(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const admins = pgTable("admins", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
