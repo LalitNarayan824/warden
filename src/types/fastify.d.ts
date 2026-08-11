@@ -6,9 +6,10 @@ declare module "fastify" {
     policyStore: PolicyStore;
   }
   interface FastifyRequest {
-    tenant?: { tenantId: string; policyFile: string };
+    tenant?: { tenantId: string; email: string };
   }
 }
+
 
 
 declare module "@fastify/jwt" {

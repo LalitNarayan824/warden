@@ -114,11 +114,11 @@ Everything below is real, planned work — deliberately sequenced after the two-
 ### Phase 8 — Tenant Auth + API Keys
 **Decision made:** tenants register/login themselves and receive an auto-generated API key. This replaces the hardcoded `TENANTS` map (single demo tenant) with a DB-backed lookup.
  
-- [ ] `users` table (Drizzle): email, password hash, tenant_id, api_key, role (`tenant` | `admin`)
-- [ ] `POST /auth/register`, `POST /auth/login` (password hashing, session or JWT)
-- [ ] Auto-generate `sk-*` API key on register; return it once
-- [ ] Rewrite `authHook` to look up the API key against the DB instead of the static map
-- [ ] Seed a demo tenant + an admin user for the demo
+- [+] `users` table (Drizzle): email, password hash, tenant_id, api_key, role (`tenant` | `admin`)
+- [+] `POST /auth/register`, `POST /auth/login` (password hashing, session or JWT)
+- [+] Auto-generate `sk-*` API key on register; return it once
+- [+] Rewrite `authHook` to look up the API key against the DB instead of the static map
+- [+] Seed a demo tenant + an admin user for the demo
  
 ### Phase 9 — Admin API
 **Decision made:** consumes the `PolicyStore` (Phase 7) and the tenant table (Phase 8). Admin-only auth, separate from tenant API keys.
