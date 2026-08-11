@@ -3,10 +3,15 @@ import { z } from "zod";
 import { adminAuthHook } from "../plugins/admin-auth.js";
 import { PolicySchema } from "../config/policy.js";
 import { db } from "../db/index.js";
-import { eq } from "drizzle-orm";
+
 import { users } from "../db/schema.js";
+import { and, eq, gte, lte, desc, sql } from "drizzle-orm";
+
+import { auditLogs } from "../db/schema.js";
+
 
 export default async function adminRoutes(app: FastifyInstance) {
+    // admin/policies/:tenant
     app.get<{ Params: { tenant: string } }>(
         "/admin/policies/:tenant",
         { preHandler: adminAuthHook },
@@ -26,7 +31,7 @@ export default async function adminRoutes(app: FastifyInstance) {
             }
         }
     );
-
+    // admin/policies/:tenant
     app.put<{ Params: { tenant: string } }>(
         "/admin/policies/:tenant",
         { preHandler: adminAuthHook },
@@ -56,4 +61,46 @@ export default async function adminRoutes(app: FastifyInstance) {
             return reply.send({ tenantId, policy });
         }
     );
+
+    app.get<{ Params: { tenant: string } }>(
+        "/admin/logs/:tenant",
+        { preHandler: adminAuthHook },
+        async (req, reply) => {
+            const tenantId = req.params.tenant;
+            
+            // @ts-ignore
+            const { from, to, decision, limit = "50", offset = "0" } = req.query;
+
+            const conditions = [eq(auditLogs.tenantId, tenantId)];
+            if (from) conditions.push(gte(auditLogs.createdAt, new Date(from)));
+            if (to) conditions.push(lte(auditLogs.createdAt, new Date(to)));
+            if (decision) conditions.push(eq(auditLogs.decision, decision));
+
+            const pageSize = Math.min(parseInt(limit, 10) || 50, 100);
+            const pageOffset = Math.max(parseInt(offset, 10) || 0, 0);
+
+            const [rows, total] = await Promise.all([
+                db
+                    .select()
+                    .from(auditLogs)
+                    .where(and(...conditions))
+                    .orderBy(desc(auditLogs.createdAt))
+                    .limit(pageSize)
+                    .offset(pageOffset),
+                db
+                    .select({ count: sql`count(*)` })
+                    .from(auditLogs)
+                    .where(and(...conditions)),
+            ]);
+
+            return reply.send({
+                tenantId,
+                total: Number(total[0]?.count ?? 0),
+                limit: pageSize,
+                offset: pageOffset,
+                logs: rows,
+            });
+        }
+    );
+
 }
