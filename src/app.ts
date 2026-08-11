@@ -12,6 +12,7 @@ import { PolicyStore } from "./config/policy-store.js";
 import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
+import meRoutes from "./routes/me.js";
 
 
 
@@ -27,6 +28,7 @@ export function buildApp() {
   app.register(chatCompletionsRoute); //     /v1/chat/completions
   app.register(authRoutes);//               /auth/register
   app.register(adminRoutes); //             /admin/*
+  app.register(meRoutes); //                /me/*
 
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {

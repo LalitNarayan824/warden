@@ -6,6 +6,8 @@ import { users } from "../db/schema.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { generateApiKey, generateTenantId } from "../auth/api-key.js";
 import { admins } from "../db/schema.js";
+import { tenantAuthHook } from "../plugins/tenant-auth.js";
+
 
 const RegisterSchema = z.object({
     email: z.string().email(),
@@ -15,6 +17,11 @@ const RegisterSchema = z.object({
 const LoginSchema = z.object({
     email: z.string().email(),
     password: z.string(),
+});
+
+const ChangePasswordSchema = z.object({
+    oldPassword: z.string(),
+    newPassword: z.string().min(8),
 });
 
 export default async function authRoutes(app: FastifyInstance) {
@@ -144,6 +151,58 @@ export default async function authRoutes(app: FastifyInstance) {
             };
         }
     );
+
+
+    app.post("/auth/api-key/rotate", { preHandler: tenantAuthHook }, async (req, reply) => {
+        const email = req.user.sub;
+
+        const newKey = generateApiKey();
+
+        await db
+            .update(users)
+            .set({ apiKey: newKey })
+            .where(eq(users.email, email));
+
+        return reply.send({ apiKey: newKey });
+    });
+
+    app.post("/auth/change-password", { preHandler: tenantAuthHook }, async (req, reply) => {
+        const parsed = ChangePasswordSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return reply.code(400).send({
+                error: {
+                    message: "Invalid payload",
+                    type: "validation_error",
+                    details: parsed.error.flatten(),
+                },
+            });
+        }
+
+        const { oldPassword, newPassword } = parsed.data;
+        const email = req.user.sub;
+
+        const rows = await db
+            .select()
+            .from(users)
+            .where(eq(users.email, email))
+            .limit(1);
+        const user = rows[0];
+
+        if (!user || !(await verifyPassword(oldPassword, user.passwordHash))) {
+            return reply.code(401).send({
+                error: { message: "Current password is incorrect", type: "auth_error" },
+            });
+        }
+
+        await db
+            .update(users)
+            .set({ passwordHash: await hashPassword(newPassword) })
+            .where(eq(users.email, email));
+
+        return reply.send({ ok: true });
+    });
+
+
 
 }
 
