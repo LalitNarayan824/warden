@@ -99,26 +99,26 @@ Everything below is real, planned work — deliberately sequenced after the two-
 ### Phase 7 — Policy Storage + Hot-Reload (Redis-backed PolicyStore)
 **Decision made:** policies live in **Postgres (Neon)** as the source of truth, seeded from the existing YAML files on first boot. Reads go through a `PolicyStore` with three cache layers. Redis is **Upstash** (managed), matching the Neon choice. No `chokidar` — hot-reload is **invalidate-on-write**.
  
-- [ ] `policies` table (Drizzle): `tenant_id` PK, `policy` jsonb, `updated_at`
-- [ ] `PolicyStore` with layered read path:
+- [+] `policies` table (Drizzle): `tenant_id` PK, `policy` jsonb, `updated_at`
+- [+] `PolicyStore` with layered read path:
   - **L1** in-process `Map` (~0µs, per instance)
   - **L2** Upstash Redis, key `policy:{tenantId}` (~0.5–1ms, shared across instances)
   - **L3** Postgres (only on cache miss, then populates L2 + L1)
-- [ ] Write-through `set()`: validate against `PolicySchema` (throws → 400 on bad edits) → write PG → update Redis → update Map. Invalidate on every write, so no TTL needed
-- [ ] `get()` degrades gracefully: Redis down → PG only; Redis + PG down → serve stale from L1 or fail closed
-- [ ] Seed `demo.yaml` → PG on first boot for existing tenants
-- [ ] This **is** the hot-reload: any writer (tenant self-service or admin API) invalidates caches, so the next request sees the new policy with no restart
+- [+] Write-through `set()`: validate against `PolicySchema` (throws → 400 on bad edits) → write PG → update Redis → update Map. Invalidate on every write, so no TTL needed
+- [+] `get()` degrades gracefully: Redis down → PG only; Redis + PG down → serve stale from L1 or fail closed
+- [+] Seed `demo.yaml` → PG on first boot for existing tenants
+- [+] This **is** the hot-reload: any writer (tenant self-service or admin API) invalidates caches, so the next request sees the new policy with no restart
  
 **Why Redis now:** Postgres here is Neon (serverless) — cold connections are slow, so Redis in front of it removes the cold-start read cost; and with 2+ gateway instances, the shared cache keeps every instance consistent within milliseconds of an edit (the horizontal-scaling story).
  
 ### Phase 8 — Tenant Auth + API Keys
 **Decision made:** tenants register/login themselves and receive an auto-generated API key. This replaces the hardcoded `TENANTS` map (single demo tenant) with a DB-backed lookup.
  
-- [ ] `users` table (Drizzle): email, password hash, tenant_id, api_key, role (`tenant` | `admin`)
-- [ ] `POST /auth/register`, `POST /auth/login` (password hashing, session or JWT)
-- [ ] Auto-generate `sk-*` API key on register; return it once
-- [ ] Rewrite `authHook` to look up the API key against the DB instead of the static map
-- [ ] Seed a demo tenant + an admin user for the demo
+- [+] `users` table (Drizzle): email, password hash, tenant_id, api_key, role (`tenant` | `admin`)
+- [+] `POST /auth/register`, `POST /auth/login` (password hashing, session or JWT)
+- [+] Auto-generate `sk-*` API key on register; return it once
+- [+] Rewrite `authHook` to look up the API key against the DB instead of the static map
+- [+] Seed a demo tenant + an admin user for the demo
  
 ### Phase 9 — Admin API
 **Decision made:** consumes the `PolicyStore` (Phase 7) and the tenant table (Phase 8). Admin-only auth, separate from tenant API keys.
