@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { loggerOptions } from './config/logger.js';
 import { healthRoute } from './routes/health.js';
+import fastifyJwt from "@fastify/jwt";
 
 import { authHook } from "./plugins/auth.js";
 import { getAdapter } from "./adapters/index.js";
@@ -8,6 +9,9 @@ import chatCompletionsRoute from "./routes/chat-completions.js";
 import { warmupTier2 } from "./guardrails/input/Injection/tier2.js";
 import { seedPolicies } from "./config/seed.js";
 import { PolicyStore } from "./config/policy-store.js";
+import { env } from "./config/env.js";
+import authRoutes from "./routes/auth.js";
+
 
 
 
@@ -15,9 +19,12 @@ import { PolicyStore } from "./config/policy-store.js";
 
 export function buildApp() {
   const app = Fastify({ logger: loggerOptions });
+  app.register(fastifyJwt, { secret: env.JWT_SECRET });
+
 
   app.register(healthRoute); //               /health
   app.register(chatCompletionsRoute); //     /v1/chat/completions
+  app.register(authRoutes);
 
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {

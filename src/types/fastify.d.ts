@@ -9,3 +9,11 @@ declare module "fastify" {
     tenant?: { tenantId: string; policyFile: string };
   }
 }
+
+
+declare module "@fastify/jwt" {
+  interface FastifyJWT {
+    payload: { sub: string; tenantId: string; role: "tenant" | "admin" };
+    user: { sub: string; tenantId: string; role: "tenant" | "admin" };
+  }
+}

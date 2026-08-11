@@ -15,6 +15,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().describe('Postgres connection string'),
   UPSTASH_REDIS_REST_URL: z.string().optional(),
 UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+JWT_SECRET: z.string().min(32).describe("JWT signing secret — use a long random string"),
+
 
 
   // Optional at Phase 0 — nothing calls an LLM yet.
