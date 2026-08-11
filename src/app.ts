@@ -24,7 +24,7 @@ export function buildApp() {
 
   app.register(healthRoute); //               /health
   app.register(chatCompletionsRoute); //     /v1/chat/completions
-  app.register(authRoutes);
+  app.register(authRoutes);//               /auth/register
 
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {
