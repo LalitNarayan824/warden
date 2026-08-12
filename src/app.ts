@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import { loggerOptions } from './config/logger.js';
 import { healthRoute } from './routes/health.js';
 import fastifyJwt from "@fastify/jwt";
+import cors from "@fastify/cors";
 
 import { authHook } from "./plugins/auth.js";
 import { getAdapter } from "./adapters/index.js";
@@ -15,28 +16,26 @@ import adminRoutes from "./routes/admin.js";
 import meRoutes from "./routes/me.js";
 
 
-
-
-
-
 export function buildApp() {
   const app = Fastify({ logger: loggerOptions });
   app.register(fastifyJwt, { secret: env.JWT_SECRET });
+  app.register(cors, {
+    origin: ['http://localhost:5173', 'http://localhost:5174'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+  });
 
-
-  app.register(healthRoute); //               /health
-  app.register(chatCompletionsRoute); //     /v1/chat/completions
-  app.register(authRoutes);//               /auth/register
-  app.register(adminRoutes); //             /admin/*
-  app.register(meRoutes); //                /me/*
-
+  app.register(healthRoute);
+  app.register(chatCompletionsRoute);
+  app.register(authRoutes);
+  app.register(adminRoutes);
+  app.register(meRoutes);
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {
     const policy = await req.server.policyStore.get(req.tenant!.tenantId);
     return { tenant: req.tenant, policy };
   });
-
-
 
   app.get("/test-adapter", async () => {
     const adapter = getAdapter("openai");
@@ -54,13 +53,6 @@ export function buildApp() {
   seedPolicies(store).catch((err) =>
     app.log.warn({ err }, "Policy seeding failed — store may be empty")
   );
-
-
-  // Later phases hang more registrations off this same instance:
-  //   app.register(authPlugin)          -> Phase 1
-  //   app.register(chatCompletionsRoute) -> Phase 1
-  //   app.register(piiGuardrail)         -> Phase 2
-  //   app.register(injectionGuardrail)   -> Phase 3
 
   return app;
 }

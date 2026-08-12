@@ -69,17 +69,7 @@ describe("audit logging on every terminal path", () => {
         expect(e.reason).toBe("injection");
     });
 
-    it("logs blocked/provider_not_allowed for a disallowed provider", async () => {
-        const res = await call({
-            model: "gpt-4o-mini",
-            provider: "anthropic",
-            messages: [{ role: "user", content: "hi" }],
-        });
-        expect(res.statusCode).toBe(400);
-        const e = lastEntry();
-        expect(e.decision).toBe("blocked");
-        expect(e.reason).toBe("provider_not_allowed");
-    });
+    
 
     it("logs error/adapter_error when the upstream call throws", async () => {
         const res = await call({

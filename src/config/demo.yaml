@@ -7,5 +7,5 @@ injection_detection:
 max_retry_attempts: 2
 fallback_message: "Sorry, I couldn't generate a valid response right now."
 providers:
-  allowed: ["openai","groq"]
+  allowed: ["openai","groq", "anthropic"]
   default: "groq"
