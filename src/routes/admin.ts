@@ -67,7 +67,7 @@ export default async function adminRoutes(app: FastifyInstance) {
         { preHandler: adminAuthHook },
         async (req, reply) => {
             const tenantId = req.params.tenant;
-            
+
             // @ts-ignore
             const { from, to, decision, limit = "50", offset = "0" } = req.query;
 
@@ -100,6 +100,17 @@ export default async function adminRoutes(app: FastifyInstance) {
                 offset: pageOffset,
                 logs: rows,
             });
+        }
+    );
+
+    app.get(
+        "/admin/tenants",
+        { preHandler: adminAuthHook },
+        async (_req, reply) => {
+            const rows = await db
+                .select({ tenantId: users.tenantId, email: users.email })
+                .from(users);
+            return reply.send(rows);
         }
     );
 

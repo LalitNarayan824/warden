@@ -7,7 +7,9 @@
   "scripts": {
     "test": "vitest run",
     "dev": "tsx watch src/server.ts",
+    
     "build": "tsc",
+    
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "create-admin": "tsx scripts/create-admin.ts"
@@ -18,7 +20,9 @@
   "dependencies": {
     "@andersmyrmel/vard": "^1.2.1",
     "@coffeeandfun/remove-pii": "^3.0.1",
+    "@fastify/cors": "^11.3.0",
     "@fastify/jwt": "^10.2.1",
+    "@fastify/static": "^10.1.3",
     "@huggingface/transformers": "^3.5.0",
     "@neondatabase/serverless": "^1.1.0",
     "@stackone/defender": "^0.4.4",

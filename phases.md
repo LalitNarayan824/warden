@@ -123,42 +123,116 @@ Everything below is real, planned work — deliberately sequenced after the two-
 ### Phase 9 — Admin API
 **Decision made:** consumes the `PolicyStore` (Phase 7) and the tenant table (Phase 8). Admin-only auth, separate from tenant API keys.
  
-- [ ] `GET /admin/policies/:tenant` and `PUT /admin/policies/:tenant` (validate via `PolicySchema`, write through the store)
-- [ ] `GET /admin/logs/:tenant` with `from` / `to` (date range) and `decision` filters against `audit_logs`
-- [ ] Admin-only auth (`ADMIN_API_KEY` env, constant-time compare), separate from tenant keys
-- [ ] Named schema references: `schemas` table + `POST /admin/schemas/:name`; requests can use `guardrails.output_schema_ref` instead of repeating inline schemas
-- [ ] Tenant self-service variants so a tenant can read/edit their own policy and logs (used by the frontend)
+- [+] `GET /admin/policies/:tenant` and `PUT /admin/policies/:tenant` (validate via `PolicySchema`, write through the store)
+- [+] `GET /admin/logs/:tenant` with `from` / `to` (date range) and `decision` filters against `audit_logs`
+- [-] Admin-only auth (`ADMIN_API_KEY` env, constant-time compare), separate from tenant keys
+- [-] Named schema references: `schemas` table + `POST /admin/schemas/:name`; requests can use `guardrails.output_schema_ref` instead of repeating inline schemas
+- [+] Tenant self-service variants so a tenant can read/edit their own policy and logs (used by the frontend)
  
 ### Phase 10 — Minimal Frontend (replaces script-based demo)
 **Decision made:** a minimal, demoable frontend. **Option 1 scope**: single-port Vite app proxied through the Fastify server — no router library, plain CSS. It is the new "demo polish" (supersedes MVP Phase 6).
  
-- [ ] Login / register pages
-- [ ] Tenant dashboard: view API key, edit policy (validated YAML/JSON), view recent audit logs
-- [ ] Admin view: manage tenants, view any tenant's policy/logs
-- [ ] Fastify serves the built frontend + reverse-proxies `/api` to the gateway (single exposed port)
+- [+] Login / register pages
+- [+] Tenant dashboard: view API key, edit policy (validated YAML/JSON), view recent audit logs
+- [+] Admin view: manage tenants, view any tenant's policy/logs
+
  
 **Demo flow:** register → get API key → point an OpenAI SDK at the gateway → trigger a PII leak / injection / schema-fallback → watch `guardrails_meta` and the audit log in the dashboard → edit the policy and see it take effect live.
  
 ### Phase 11 — Multi-Provider Support
 **Decision made:** low priority, can slot in anytime — the adapter interface is provider-agnostic.
  
-- [ ] `AnthropicAdapter` implementation matching `BaseAdapter` (maps to Anthropic `/v1/messages`, normalizes to `CompletionResult`)
-- [ ] Confirm the guardrail pipeline behaves identically regardless of provider
-- [ ] Extend `providers.allowed` policy testing across both providers
+- [+] `AnthropicAdapter` implementation matching `BaseAdapter` (maps to Anthropic `/v1/messages`, normalizes to `CompletionResult`)
+- [+] Confirm the guardrail pipeline behaves identically regardless of provider
+- [+] Extend `providers.allowed` policy testing across both providers
  
-### Phase 12 — Hardening
+### Phase 12 — Hardening (diluted to Part C)
 - [ ] Rate limiting per API key (`@fastify/rate-limit` + Upstash Redis) — Redis already running from Phase 7
 - [ ] Fail-closed review: confirm unexpected internal errors block rather than pass through (audit every catch in `chat-completions.ts`)
 - [ ] Load testing against the <150ms p95 overhead target (guardrail overhead only, via the fake/scripted adapter)
 - [ ] `/metrics` endpoint (Prometheus format): request counts, block rates, retry rates, latency histograms
  
-### Phase 13 — Reconsidered Features (Not Committed)
+### Phase 13 — Reconsidered Features (Not Committed) ( Same here )
 - [ ] **Off-topic detection**, if revisited: build the embedding-similarity version first (cheaper, more of a systems-engineering story) before considering LLM-as-judge
 - [ ] LLM-as-judge as an optional pluggable strategy for injection detection, for tenants willing to accept the added latency/cost for higher accuracy
 - [ ] Streaming response support (SSE passthrough, guardrails applied to accumulated output)
  
 ---
- 
+
+
+## Part C — High-Value Additions
+
+### Phase 14 — Output PII Detection (Highest value, lowest effort)
+**Goal:** Close the biggest security gap — the gateway currently scans input only, so an LLM echoing a credit card number reaches the client untouched. Add the same PII guardrail to the output path.
+
+- [ ] Run `processPiiGuardrail` on the adapter's `content` before responding
+- [ ] Action semantics: `redact` (mask and return) or `fallback` (canned response when output is PII), policy-driven
+- [ ] Surface result in `guardrails_meta.output_checks` and the audit log
+- [ ] Test suite: known PII in output → masked/blocked; benign output unaffected
+
+**Done when:** A request that provokes the LLM into echoing a card number returns a masked/blocked response, visible in `guardrails_meta`.
+
+### Phase 15 — Token-Based Rate Limiting (TPM)
+**Goal:** Control cost and abuse the way real providers do. RPM is near-meaningless for LLMs (one request can be 5 or 50k tokens); token-per-minute limits are the differentiator.
+
+- [ ] Custom `TokenRateLimiter` plugin (preHandler) — `@fastify/rate-limit` only counts requests, not tokens
+- [ ] Upstash Redis backend with atomic increment (Lua), keyed `ratelimit:tokens:{apiKey}:{window}`
+- [ ] Estimate input tokens pre-call (`chars/4`), reserve `max_tokens` so huge generations can't blow the budget, settle with real `usage` post-call
+- [ ] Separate RPM companion limit (two-limit pattern like OpenAI)
+- [ ] `429` with `Retry-After`; policy-configurable limits
+- [ ] Test suite: under/at/over limit, window expiry, reservation overshoot
+
+**Done when:** Sustained token usage over a tenant's limit returns 429, and a single huge request can't exceed the window.
+
+### Phase 16 — Toxicity / Harmful Content Filtering
+**Goal:** Catch the assistant saying something it shouldn't (hate, violence, self-harm, illegal guidance, harassment) — the output-side counterpart to injection detection.
+
+- [ ] Two-tier architecture mirroring injection: curated-lexicon Tier 1 + local ONNX classifier Tier 2 (reuse the existing `onnxruntime-node` warmup/cache pattern)
+- [ ] Policy toggles: `toxicity_detection.enabled` + `tier2`
+- [ ] Action: `block` (fallback message) or `redact`; logged + surfaced in `guardrails_meta`
+- [ ] Test suite: known-bad outputs (block) alongside near-miss benign outputs (pass)
+
+**Done when:** The suite reliably separates toxic from benign output, and a blocked case is visible end-to-end.
+
+### Phase 17 — Upstream Resilience (Fail-open the LLM, not the gateway)
+**Goal:** Today a transient upstream 429/5xx fails the whole request — only schema errors retry. Add provider-level resilience.
+
+- [ ] Retry with backoff on provider `429`/`5xx` (bounded, policy-configurable)
+- [ ] Per-provider timeout; treat timeouts as retryable
+- [ ] Optional circuit breaker: after N consecutive failures, fast-fail for a cool-down window
+- [ ] Audit each retry; surface retry count in `guardrails_meta`
+
+**Done when:** A simulated upstream failure recovers within the retry budget instead of returning 500.
+
+### Phase 18 — Streaming Support (SSE) *(requires studying LLM streaming first)*
+**Goal:** Real LLM apps stream; the gateway can't sit in that path today.
+
+- [ ] SSE passthrough from provider to client
+- [ ] Guardrails applied to accumulated output (PII/toxicity scan on final content, schema validation on completion)
+- [ ] Stream failure semantics: error event vs. silent cut
+- [ ] `guardrails_meta` appended as a final SSE chunk (or via headers)
+
+**Done when:** A streaming client gets tokens in real time with guardrail results at the end.
+
+### Phase 19 — Off-Topic / Topic Adherence *(research-first — hardest to tune)*
+**Goal:** Keep tenants' LLM traffic in-domain.
+
+- [ ] Research: embedding-similarity approach before LLM-as-judge (cheaper, more tunable)
+- [ ] Policy: allowed topics / reference embeddings per tenant
+- [ ] Optional LLM-as-judge tier for tenants accepting latency/cost
+- [ ] Careful false-positive budget — off-topic errors hurt UX more than injection ones
+
+**Done when:** Out-of-domain prompts are flagged without penalizing legitimate in-domain requests (measured on a curated set).
+
+### Phase 20 — Metrics & Observability
+**Goal:** Prove the <150ms p95 claim and give ops a dashboard.
+
+- [ ] `/metrics` endpoint (Prometheus format)
+- [ ] Request counts, block rates (by reason), retry rates, latency histograms
+- [ ] Per-tenant breakdown for the admin UI
+
+**Done when:** `/metrics` shows live request/block/retry/latency data.
+
 ## Sequencing Notes
  
 - **PII and injection detection (MVP Phases 2–3) are the load-bearing weeks of this plan.** If something has to slip, it should not be these — the schema/retry work in Phase 4 is more mechanical and easier to compress if needed.

@@ -131,6 +131,20 @@ export default async function authRoutes(app: FastifyInstance) {
             },
         },
         async (req, reply) => {
+            if (req.user.role === "admin") {
+                const adminRows = await db
+                    .select()
+                    .from(admins)
+                    .where(eq(admins.email, req.user.sub))
+                    .limit(1);
+                if (!adminRows[0]) {
+                    return reply.code(401).send({
+                        error: { message: "Admin no longer exists", type: "auth_error" },
+                    });
+                }
+                return { email: adminRows[0].email, role: "admin" as const };
+            }
+
             const rows = await db
                 .select()
                 .from(users)
@@ -147,7 +161,7 @@ export default async function authRoutes(app: FastifyInstance) {
             return {
                 email: user.email,
                 tenantId: user.tenantId,
-                role: "tenant",
+                role: "tenant" as const,
             };
         }
     );
