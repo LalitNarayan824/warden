@@ -10,4 +10,4 @@ providers:
   allowed: ["openai","groq", "anthropic"]
   default: "groq"
 rate_limits:
-  tpm: 100000
+  tpm: 2000

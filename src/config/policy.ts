@@ -25,9 +25,9 @@ export const PolicySchema = z.object({
     }),
     rate_limits: z
         .object({
-            tpm: z.number().int().positive().default(100000),
+            tpm: z.number().int().positive().default(2000),
         })
-        .default({ tpm: 100000 }),
+        .default({ tpm: 2000 }),
 
 });
 
