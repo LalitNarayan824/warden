@@ -9,6 +9,9 @@ import { processInjectionGuardrail } from "../guardrails/input/Injection/index.j
 import { runWithRetry } from "../guardrails/output/retry.js";
 import { ChatMessage } from "../adapters/base-adapter.js";
 import { logAuditEntry } from "../audit/audit.js";
+import { estimateRequestCost } from "../rate-limit/token-counter.js";
+import { checkAndReserve, reconcile } from "../rate-limit/service.js";
+
 
 
 function audit(
@@ -47,6 +50,7 @@ const RequestSchema = z.object({
     })
   ),
   temperature: z.number().optional(),
+  max_tokens: z.number().int().positive().optional(),
   guardrails: z
     .object({
       output_schema: z.record(z.string(), z.unknown()).optional(),
@@ -135,22 +139,67 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     const schema = body.guardrails?.output_schema;
     const maxRetries = policy.max_retry_attempts;
 
+    // TPM rate limit — reserve worst-case token cost before calling the provider
+    const { estimatedTotal } = estimateRequestCost(body.messages, body.max_tokens);
+    const reservedTokens = estimatedTotal * (maxRetries + 1);
+
+    const reservation = await checkAndReserve(
+      req.tenant!.tenantId,
+      policy.rate_limits.tpm,
+      reservedTokens
+    );
+
+    if (!reservation.allowed) {
+      await audit(req, body, provider, "rate_limited", "tpm_limit", startTime);
+      return reply.code(429).send({
+        error: {
+          message: "Token rate limit exceeded",
+          type: "token_rate_limit_exceeded",
+          retryAfter: reservation.retryAfter,
+        },
+      });
+    }
+
+
+
+
     let outcome: Awaited<ReturnType<typeof runWithRetry>>;
     try {
       const adapter = getAdapter(provider);
       const call = (msgs: ChatMessage[]) =>
         adapter.complete({ model: body.model, messages: msgs, temperature: body.temperature });
 
-      outcome = schema
-        ? await runWithRetry(call, body.messages, schema, maxRetries, policy.fallback_message)
-        : { status: "valid", content: (await call(body.messages)).content, attempts: 1, errors: [] };
+      if (schema) {
+        outcome = await runWithRetry(call, body.messages, schema, maxRetries, policy.fallback_message);
+      } else {
+        const result = await call(body.messages);
+        outcome = {
+          status: "valid",
+          content: result.content,
+          attempts: 1,
+          errors: [],
+          usage: result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        };
+      }
+
     } catch (err: any) {
       req.log.error(err, "Failed to complete request with adapter");
+      // Refund the full reservation — nothing was consumed upstream
+      reconcile(req.tenant!.tenantId, policy.rate_limits.tpm, reservedTokens, 0).catch(() => { });
       await audit(req, body, provider, "error", "adapter_error", startTime);
       return reply.code(500).send({
         error: { message: err.message || "Adapter completion failed", type: "adapter_error" },
       });
     }
+
+    // Settle actual usage against the reservation (refund the unused, charge the overage)
+    reconcile(
+      req.tenant!.tenantId,
+      policy.rate_limits.tpm,
+      reservedTokens,
+      outcome.usage.totalTokens
+    ).catch(() => { });
+
 
     await audit(req, body, provider, outcome.status === "fallback" ? "fallback" : "allowed",
       outcome.status === "fallback" ? "schema_fallback" : undefined, startTime,
