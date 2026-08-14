@@ -36,17 +36,26 @@ export class GroqAdapter implements BaseAdapter {
       );
     }
 
-    const data:any = await response.json();
+    const data: any = await response.json();
 
     const choice = data.choices?.[0];
     if (!choice?.message?.content) {
       throw new Error("GroqAdapter: response missing expected content");
     }
 
+    const usage = data.usage;
     return {
       id: data.id,
       model: data.model,
       content: choice.message.content,
+      usage: usage
+        ? {
+          promptTokens: usage.prompt_tokens ?? 0,
+          completionTokens: usage.completion_tokens ?? 0,
+          totalTokens: usage.total_tokens ?? 0,
+        }
+        : undefined,
     };
+
   }
 }

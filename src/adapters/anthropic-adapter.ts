@@ -65,6 +65,19 @@ export class AnthropicAdapter implements BaseAdapter {
       throw new Error("AnthropicAdapter: response missing expected content");
     }
 
-    return { id: data.id, model: data.model, content };
+    const usage = data.usage;
+    return {
+      id: data.id,
+      model: data.model,
+      content,
+      usage: usage
+        ? {
+          promptTokens: usage.input_tokens ?? 0,
+          completionTokens: usage.output_tokens ?? 0,
+          totalTokens: (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0),
+        }
+        : undefined,
+    };
+
   }
 }
