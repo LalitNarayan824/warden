@@ -149,6 +149,11 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
       reservedTokens
     );
 
+    reply.header("X-RateLimit-Limit-Tokens", String(policy.rate_limits.tpm));
+    if (!reservation.skipped) {
+      reply.header("X-RateLimit-Remaining-Tokens", String(Math.floor(reservation.tokensRemaining)));
+    }
+
     if (!reservation.allowed) {
       reply.header("Retry-After", String(reservation.retryAfter));
       await audit(req, body, provider, "rate_limited", "tpm_limit", startTime);
@@ -223,6 +228,13 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
           : {},
         retries: Math.max(0, outcome.attempts - 1),
         decision: outcome.status === "fallback" ? "fallback" : "allowed",
+        rate_limit: reservation.skipped
+          ? { skipped: true }
+          : {
+              tpm: policy.rate_limits.tpm,
+              remaining: Math.floor(reservation.tokensRemaining),
+              retryAfter: reservation.retryAfter,
+            },
       },
     });
 

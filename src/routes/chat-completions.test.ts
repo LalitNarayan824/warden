@@ -49,17 +49,17 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
-  auditMock.mockClear();
-  reconcileMock.mockClear();
-  checkAndReserveMock.mockClear();
-  reconcileMock.mockResolvedValue(undefined);        // <-- add this
-  checkAndReserveMock.mockResolvedValue({
-    allowed: true,
-    tokensRemaining: 5000,
-    retryAfter: 0,
-    capacity: 100000,
-    skipped: false,
-  });
+    auditMock.mockClear();
+    reconcileMock.mockClear();
+    checkAndReserveMock.mockClear();
+    reconcileMock.mockResolvedValue(undefined);        // <-- add this
+    checkAndReserveMock.mockResolvedValue({
+        allowed: true,
+        tokensRemaining: 5000,
+        retryAfter: 0,
+        capacity: 100000,
+        skipped: false,
+    });
 });
 
 
@@ -135,6 +135,11 @@ describe("audit logging on every terminal path", () => {
             expect.any(Number),
             expect.any(Number)
         );
+        const body = res.json();
+        expect(body.guardrails_meta.rate_limit).toEqual(
+            expect.objectContaining({ tpm: 100000, remaining: expect.any(Number) })
+        );
+
 
     });
 
@@ -175,6 +180,8 @@ describe("audit logging on every terminal path", () => {
 
         expect(res.statusCode).toBe(429);
         expect(res.headers["retry-after"]).toBe("3");
+        expect(res.headers["x-ratelimit-limit-tokens"]).toBe("100000");
+        expect(res.headers["x-ratelimit-remaining-tokens"]).toBe("100");
         const body = res.json();
         expect(body.error.type).toBe("token_rate_limit_exceeded");
         expect(body.error.retryAfter).toBe(3);
@@ -183,5 +190,6 @@ describe("audit logging on every terminal path", () => {
         expect(e.decision).toBe("rate_limited");
         expect(e.reason).toBe("tpm_limit");
     });
+
 
 });
