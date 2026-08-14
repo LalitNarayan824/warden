@@ -150,6 +150,7 @@ export default async function chatCompletionsRoute(app: FastifyInstance) {
     );
 
     if (!reservation.allowed) {
+      reply.header("Retry-After", String(reservation.retryAfter));
       await audit(req, body, provider, "rate_limited", "tpm_limit", startTime);
       return reply.code(429).send({
         error: {
