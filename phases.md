@@ -147,7 +147,7 @@ Everything below is real, planned work — deliberately sequenced after the two-
 - [+] Extend `providers.allowed` policy testing across both providers
  
 ### Phase 12 — Hardening (diluted to Part C)
-- [ ] Rate limiting per API key (`@fastify/rate-limit` + Upstash Redis) — Redis already running from Phase 7
+- [+] Rate limiting per API key (`@fastify/rate-limit` + Upstash Redis) — Redis already running from Phase 7 DONE
 - [ ] Fail-closed review: confirm unexpected internal errors block rather than pass through (audit every catch in `chat-completions.ts`)
 - [ ] Load testing against the <150ms p95 overhead target (guardrail overhead only, via the fake/scripted adapter)
 - [ ] `/metrics` endpoint (Prometheus format): request counts, block rates, retry rates, latency histograms
@@ -162,7 +162,7 @@ Everything below is real, planned work — deliberately sequenced after the two-
 
 ## Part C — High-Value Additions
 
-### Phase 14 — Output PII Detection (Highest value, lowest effort)
+### Phase 14 — Output PII Detection (Highest value, lowest effort) TO BE DONE
 **Goal:** Close the biggest security gap — the gateway currently scans input only, so an LLM echoing a credit card number reaches the client untouched. Add the same PII guardrail to the output path.
 
 - [ ] Run `processPiiGuardrail` on the adapter's `content` before responding
@@ -172,19 +172,19 @@ Everything below is real, planned work — deliberately sequenced after the two-
 
 **Done when:** A request that provokes the LLM into echoing a card number returns a masked/blocked response, visible in `guardrails_meta`.
 
-### Phase 15 — Token-Based Rate Limiting (TPM)
+### Phase 15 — Token-Based Rate Limiting (TPM) DONE
 **Goal:** Control cost and abuse the way real providers do. RPM is near-meaningless for LLMs (one request can be 5 or 50k tokens); token-per-minute limits are the differentiator.
 
-- [ ] Custom `TokenRateLimiter` plugin (preHandler) — `@fastify/rate-limit` only counts requests, not tokens
-- [ ] Upstash Redis backend with atomic increment (Lua), keyed `ratelimit:tokens:{apiKey}:{window}`
-- [ ] Estimate input tokens pre-call (`chars/4`), reserve `max_tokens` so huge generations can't blow the budget, settle with real `usage` post-call
-- [ ] Separate RPM companion limit (two-limit pattern like OpenAI)
-- [ ] `429` with `Retry-After`; policy-configurable limits
-- [ ] Test suite: under/at/over limit, window expiry, reservation overshoot
+- [+] Custom `TokenRateLimiter` plugin (preHandler) — `@fastify/rate-limit` only counts requests, not tokens
+- [+] Upstash Redis backend with atomic increment (Lua), keyed `ratelimit:tokens:{apiKey}:{window}`
+- [+] Estimate input tokens pre-call (`chars/4`), reserve `max_tokens` so huge generations can't blow the budget, settle with real `usage` post-call
+- [+] Separate RPM companion limit (two-limit pattern like OpenAI)
+- [+] `429` with `Retry-After`; policy-configurable limits
+- [+] Test suite: under/at/over limit, window expiry, reservation overshoot
 
 **Done when:** Sustained token usage over a tenant's limit returns 429, and a single huge request can't exceed the window.
 
-### Phase 16 — Toxicity / Harmful Content Filtering
+### Phase 16 — Toxicity / Harmful Content Filtering TO BE DONE
 **Goal:** Catch the assistant saying something it shouldn't (hate, violence, self-harm, illegal guidance, harassment) — the output-side counterpart to injection detection.
 
 - [ ] Two-tier architecture mirroring injection: curated-lexicon Tier 1 + local ONNX classifier Tier 2 (reuse the existing `onnxruntime-node` warmup/cache pattern)
@@ -194,7 +194,7 @@ Everything below is real, planned work — deliberately sequenced after the two-
 
 **Done when:** The suite reliably separates toxic from benign output, and a blocked case is visible end-to-end.
 
-### Phase 17 — Upstream Resilience (Fail-open the LLM, not the gateway)
+### Phase 17 — Upstream Resilience (Fail-open the LLM, not the gateway) TO BE DONE AFTER RESEARCH 
 **Goal:** Today a transient upstream 429/5xx fails the whole request — only schema errors retry. Add provider-level resilience.
 
 - [ ] Retry with backoff on provider `429`/`5xx` (bounded, policy-configurable)
@@ -224,7 +224,7 @@ Everything below is real, planned work — deliberately sequenced after the two-
 
 **Done when:** Out-of-domain prompts are flagged without penalizing legitimate in-domain requests (measured on a curated set).
 
-### Phase 20 — Metrics & Observability
+### Phase 20 — Metrics & Observability TO BE DONE
 **Goal:** Prove the <150ms p95 claim and give ops a dashboard.
 
 - [ ] `/metrics` endpoint (Prometheus format)

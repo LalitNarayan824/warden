@@ -23,6 +23,13 @@ export const PolicySchema = z.object({
         allowed: z.array(z.string()).min(1),
         default: z.string(),
     }),
+    rate_limits: z
+        .object({
+            tpm: z.number().int().positive().default(2000),
+            rpm: z.number().int().positive().default(60),
+        })
+        .default({ tpm: 2000, rpm: 60 }),
+
 });
 
 export type Policy = z.infer<typeof PolicySchema>;

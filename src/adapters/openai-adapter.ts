@@ -20,6 +20,14 @@ export class OpenAIAdapter implements BaseAdapter {
       id: res.id,
       model: res.model,
       content: res.choices[0]?.message?.content ?? "",
+      usage: res.usage
+        ? {
+          promptTokens: res.usage.prompt_tokens ?? 0,
+          completionTokens: res.usage.completion_tokens ?? 0,
+          totalTokens: res.usage.total_tokens ?? 0,
+        }
+        : undefined,
     };
+
   }
 }

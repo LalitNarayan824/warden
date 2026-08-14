@@ -14,7 +14,9 @@ export interface CompletionResult {
   id: string;
   model: string;
   content: string;
+  usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
 }
+
 
 export interface BaseAdapter {
   complete(req: CompletionRequest): Promise<CompletionResult>;

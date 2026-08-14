@@ -9,3 +9,5 @@ fallback_message: "Sorry, I couldn't generate a valid response right now."
 providers:
   allowed: ["openai","groq", "anthropic"]
   default: "groq"
+rate_limits:
+  tpm: 2000

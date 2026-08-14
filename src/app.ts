@@ -14,6 +14,7 @@ import { env } from "./config/env.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import meRoutes from "./routes/me.js";
+import rpmGuard from "./plugins/rpm-guard.js";
 
 
 export function buildApp() {
@@ -31,6 +32,9 @@ export function buildApp() {
   app.register(authRoutes);
   app.register(adminRoutes);
   app.register(meRoutes);
+
+  // Global RPM rate limiter — applies to every authenticated route
+  app.register(rpmGuard);
 
   app.get("/whoami", { preHandler: authHook }, async (req) => {
     const policy = await req.server.policyStore.get(req.tenant!.tenantId);
